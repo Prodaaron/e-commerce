@@ -49,9 +49,19 @@ export default function CreateProductPage() {
     discountValue: 0,
   });
 
-  // Attribute definitions + admin-entered values for the selected
-  // category (e.g. Color: "Black, White"). Empty until a category
-  // with attributes is picked.
+  // Raw, unparsed text the admin is typing per attribute key, e.g.
+  // { color: "Black, White" }. Kept separate from the parsed
+  // `attributes` below so the input reflects exactly what was typed
+  // (including a trailing comma while mid-typing the next value) —
+  // parsing/collapsing this on every keystroke was overwriting the
+  // field's own value and made it impossible to enter more than one.
+  const [attributeInputs, setAttributeInputs] = useState<
+    Record<string, string>
+  >({});
+
+  // Parsed attribute definitions + values, committed only when the
+  // admin clicks "Generate Variants". This is what actually gets
+  // submitted and drives the variant table headers.
   const [attributes, setAttributes] = useState<ProductAttribute[]>([]);
 
   // Generated variant combinations, editable by the admin
@@ -81,38 +91,36 @@ export default function CreateProductPage() {
     // category's attribute definitions. Existing variants are
     // discarded since a category change invalidates the old
     // attribute set.
-    const definition = key ? getCategoryDefinition(key) : undefined;
-
-    setAttributes(
-      definition
-        ? definition.attributes.map((attr) => ({
-            key: attr.key,
-            label: attr.label,
-            values: [],
-          }))
-        : []
-    );
+    setAttributeInputs({});
+    setAttributes([]);
     setVariants([]);
   }
 
-  function handleAttributeValuesChange(attrKey: string, raw: string) {
-    setAttributes((prev) =>
-      prev.map((attr) =>
-        attr.key === attrKey
-          ? {
-              ...attr,
-              values: raw
-                .split(",")
-                .map((v) => v.trim())
-                .filter(Boolean),
-            }
-          : attr
-      )
-    );
+  // Purely stores whatever was typed, unmodified. Parsing into a
+  // values array happens only in handleGenerateVariants, so a
+  // trailing "," while typing the next value is never stripped out
+  // from under the admin.
+  function handleAttributeInputChange(attrKey: string, raw: string) {
+    setAttributeInputs((prev) => ({ ...prev, [attrKey]: raw }));
   }
 
   function handleGenerateVariants() {
-    const fresh = generateVariants(attributes, {
+    if (!categoryDefinition) return;
+
+    const parsedAttributes: ProductAttribute[] = categoryDefinition.attributes.map(
+      (def) => ({
+        key: def.key,
+        label: def.label,
+        values: (attributeInputs[def.key] ?? "")
+          .split(",")
+          .map((v) => v.trim())
+          .filter(Boolean),
+      })
+    );
+
+    setAttributes(parsedAttributes);
+
+    const fresh = generateVariants(parsedAttributes, {
       baseSku: form.slug || generateSlug(form.title) || "SKU",
     });
 
@@ -270,7 +278,7 @@ export default function CreateProductPage() {
             (single-SKU) product instead.
           </p>
 
-          {attributes.map((attr) => (
+          {categoryDefinition.attributes.map((attr) => (
             <div className="variant-attribute-row" key={attr.key}>
               <label htmlFor={`attr-${attr.key}`}>{attr.label}</label>
               <input
@@ -283,9 +291,9 @@ export default function CreateProductPage() {
                     ? "40, 41, 42"
                     : "value1, value2"
                 }`}
-                value={attr.values.join(", ")}
+                value={attributeInputs[attr.key] ?? ""}
                 onChange={(e) =>
-                  handleAttributeValuesChange(attr.key, e.target.value)
+                  handleAttributeInputChange(attr.key, e.target.value)
                 }
               />
             </div>
@@ -295,7 +303,9 @@ export default function CreateProductPage() {
             type="button"
             className="variant-generate-btn"
             onClick={handleGenerateVariants}
-            disabled={attributes.every((a) => a.values.length === 0)}
+            disabled={Object.values(attributeInputs).every(
+              (v) => !v.trim()
+            )}
           >
             Generate Variants
           </button>
