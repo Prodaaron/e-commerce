@@ -1,12 +1,34 @@
 "use client";
 
 import type { ChangeEvent } from "react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { createProduct } from "@/lib/firebase/products";
 import { useRouter } from "next/navigation";
 import { generateSlug } from "@/utils/generateSlug";
 import { uploadImageToImageKit } from "@/lib/imagekit/upload";
+import {
+  PRODUCT_CATEGORY_LIST,
+  getCategoryDefinition,
+} from "@/constants/productCategories";
+import { generateVariants, mergeVariants } from "@/utils/generateVariants";
+import type {
+  ProductAttribute,
+  ProductCategory,
+  ProductVariant,
+} from "@/types/product";
 
+interface ProductFormState {
+  title: string;
+  slug: string;
+  description: string;
+  price: number;
+  images: string;
+  category: ProductCategory | "";
+  featured: boolean;
+  status: "active" | "draft";
+  discountType: "none" | "percent" | "fixed";
+  discountValue: number;
+}
 
 export default function CreateProductPage() {
   const router = useRouter();
@@ -14,7 +36,7 @@ export default function CreateProductPage() {
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
 
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<ProductFormState>({
     title: "",
     slug: "",
     description: "",
@@ -22,10 +44,24 @@ export default function CreateProductPage() {
     images: "",
     category: "",
     featured: false,
-    status: "active" as "active" | "draft",
-    discountType: "none" as "none" | "percent" | "fixed",
+    status: "active",
+    discountType: "none",
     discountValue: 0,
   });
+
+  // Attribute definitions + admin-entered values for the selected
+  // category (e.g. Color: "Black, White"). Empty until a category
+  // with attributes is picked.
+  const [attributes, setAttributes] = useState<ProductAttribute[]>([]);
+
+  // Generated variant combinations, editable by the admin
+  // (stock / sku / active) before submit.
+  const [variants, setVariants] = useState<ProductVariant[]>([]);
+
+  const categoryDefinition = useMemo(
+    () => (form.category ? getCategoryDefinition(form.category) : undefined),
+    [form.category]
+  );
 
   function handleChange(e: any) {
     const { name, value, type, checked } = e.target;
@@ -36,6 +72,65 @@ export default function CreateProductPage() {
     }));
   }
 
+  function handleCategoryChange(e: ChangeEvent<HTMLSelectElement>) {
+    const key = e.target.value as ProductCategory | "";
+
+    setForm((prev) => ({ ...prev, category: key }));
+
+    // Reset attributes/variants to match the newly selected
+    // category's attribute definitions. Existing variants are
+    // discarded since a category change invalidates the old
+    // attribute set.
+    const definition = key ? getCategoryDefinition(key) : undefined;
+
+    setAttributes(
+      definition
+        ? definition.attributes.map((attr) => ({
+            key: attr.key,
+            label: attr.label,
+            values: [],
+          }))
+        : []
+    );
+    setVariants([]);
+  }
+
+  function handleAttributeValuesChange(attrKey: string, raw: string) {
+    setAttributes((prev) =>
+      prev.map((attr) =>
+        attr.key === attrKey
+          ? {
+              ...attr,
+              values: raw
+                .split(",")
+                .map((v) => v.trim())
+                .filter(Boolean),
+            }
+          : attr
+      )
+    );
+  }
+
+  function handleGenerateVariants() {
+    const fresh = generateVariants(attributes, {
+      baseSku: form.slug || generateSlug(form.title) || "SKU",
+    });
+
+    // Preserve any stock/sku/active edits the admin already made
+    // for combinations that still exist after regenerating.
+    setVariants((prev) => mergeVariants(prev, fresh));
+  }
+
+  function handleVariantFieldChange(
+    id: string,
+    field: "sku" | "stock" | "active",
+    value: string | number | boolean
+  ) {
+    setVariants((prev) =>
+      prev.map((v) => (v.id === id ? { ...v, [field]: value } : v))
+    );
+  }
+
   function addImageUrl(url: string) {
     setForm((prev) => ({
       ...prev,
@@ -43,9 +138,7 @@ export default function CreateProductPage() {
     }));
   }
 
-  async function handleImageUpload(
-    e: ChangeEvent<HTMLInputElement>
-  ) {
+  async function handleImageUpload(e: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files || []);
 
     if (files.length === 0) return;
@@ -77,10 +170,16 @@ export default function CreateProductPage() {
         .map((img) => img.trim())
         .filter(Boolean);
 
+      // Only include attributes that have at least one value entered,
+      // and only include variants/attributes at all if the admin
+      // actually generated variants. This keeps simple (non-variant)
+      // product creation identical to the legacy behavior.
+      const usedAttributes = attributes.filter((a) => a.values.length > 0);
+
       await createProduct({
         sellerId: "admin",
         title: form.title,
-        slug: generateSlug(form.title),
+        slug: form.slug || generateSlug(form.title),
         description: form.description,
         price: Number(form.price),
         images,
@@ -95,6 +194,8 @@ export default function CreateProductPage() {
               },
             }
           : {}),
+        ...(usedAttributes.length > 0 ? { attributes: usedAttributes } : {}),
+        ...(variants.length > 0 ? { variants } : {}),
       });
 
       router.push("/admin/products");
@@ -109,17 +210,9 @@ export default function CreateProductPage() {
     <form onSubmit={handleSubmit} className="admin-form">
       <h1>Create Product</h1>
 
-      <input
-        name="title"
-        placeholder="Title"
-        onChange={handleChange}
-      />
+      <input name="title" placeholder="Title" onChange={handleChange} />
 
-      <input
-        name="slug"
-        placeholder="Slug"
-        onChange={handleChange}
-      />
+      <input name="slug" placeholder="Slug" onChange={handleChange} />
 
       <textarea
         name="description"
@@ -154,17 +247,130 @@ export default function CreateProductPage() {
 
       {uploading && <p>Uploading images...</p>}
 
-      <input
+      <select
         name="category"
-        placeholder="Category"
-        onChange={handleChange}
-      />
+        value={form.category}
+        onChange={handleCategoryChange}
+      >
+        <option value="">Select a category</option>
+        {PRODUCT_CATEGORY_LIST.map((cat) => (
+          <option key={cat.key} value={cat.key}>
+            {cat.label}
+          </option>
+        ))}
+      </select>
+
+      {/* VARIANT BUILDER */}
+      {categoryDefinition && categoryDefinition.attributes.length > 0 && (
+        <div className="variant-builder">
+          <h3>Variants</h3>
+          <p className="variant-builder-hint">
+            Enter comma-separated values for each attribute, then generate
+            every combination. Leave all attributes empty to create a simple
+            (single-SKU) product instead.
+          </p>
+
+          {attributes.map((attr) => (
+            <div className="variant-attribute-row" key={attr.key}>
+              <label htmlFor={`attr-${attr.key}`}>{attr.label}</label>
+              <input
+                id={`attr-${attr.key}`}
+                type="text"
+                placeholder={`e.g. ${
+                  attr.key === "color"
+                    ? "Black, White, Red"
+                    : attr.key === "size"
+                    ? "40, 41, 42"
+                    : "value1, value2"
+                }`}
+                value={attr.values.join(", ")}
+                onChange={(e) =>
+                  handleAttributeValuesChange(attr.key, e.target.value)
+                }
+              />
+            </div>
+          ))}
+
+          <button
+            type="button"
+            className="variant-generate-btn"
+            onClick={handleGenerateVariants}
+            disabled={attributes.every((a) => a.values.length === 0)}
+          >
+            Generate Variants
+          </button>
+
+          {variants.length > 0 && (
+            <div className="variant-table-wrap">
+              <table className="variant-table">
+                <thead>
+                  <tr>
+                    {attributes.map((attr) => (
+                      <th key={attr.key}>{attr.label}</th>
+                    ))}
+                    <th>SKU</th>
+                    <th>Stock</th>
+                    <th>Active</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {variants.map((variant) => (
+                    <tr key={variant.id}>
+                      {attributes.map((attr) => (
+                        <td key={attr.key}>
+                          {variant.attributes[attr.key] ?? "—"}
+                        </td>
+                      ))}
+                      <td>
+                        <input
+                          type="text"
+                          value={variant.sku}
+                          onChange={(e) =>
+                            handleVariantFieldChange(
+                              variant.id,
+                              "sku",
+                              e.target.value
+                            )
+                          }
+                        />
+                      </td>
+                      <td>
+                        <input
+                          type="number"
+                          value={variant.stock}
+                          onChange={(e) =>
+                            handleVariantFieldChange(
+                              variant.id,
+                              "stock",
+                              Number(e.target.value)
+                            )
+                          }
+                        />
+                      </td>
+                      <td>
+                        <input
+                          type="checkbox"
+                          checked={variant.active}
+                          onChange={(e) =>
+                            handleVariantFieldChange(
+                              variant.id,
+                              "active",
+                              e.target.checked
+                            )
+                          }
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* DISCOUNT SYSTEM */}
-      <select
-        name="discountType"
-        onChange={handleChange}
-      >
+      <select name="discountType" onChange={handleChange}>
         <option value="none">No Discount</option>
         <option value="percent">Percent %</option>
         <option value="fixed">Fixed Amount</option>
@@ -180,11 +386,7 @@ export default function CreateProductPage() {
       )}
 
       <label>
-        <input
-          type="checkbox"
-          name="featured"
-          onChange={handleChange}
-        />
+        <input type="checkbox" name="featured" onChange={handleChange} />
         Featured
       </label>
 

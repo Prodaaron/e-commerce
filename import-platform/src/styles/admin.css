@@ -327,3 +327,87 @@
 .admin-upload-field input {
   margin-top: 0.5rem;
 }
+
+/* ----- Variant Builder ----- */
+
+.variant-builder {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+
+  padding: 1.25rem;
+
+  margin-bottom: 1rem;
+}
+
+.variant-builder h3 {
+  margin-bottom: 0.75rem;
+}
+
+.variant-builder-hint {
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin-bottom: 1rem;
+}
+
+.variant-attribute-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+
+  margin-bottom: 0.75rem;
+}
+
+.variant-attribute-row label {
+  width: 110px;
+  flex-shrink: 0;
+  font-weight: 600;
+}
+
+.variant-attribute-row input {
+  margin-bottom: 0;
+}
+
+.variant-generate-btn {
+  background: var(--primary);
+  color: white;
+
+  padding: 0.6rem 1rem;
+
+  border-radius: 10px;
+
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.variant-table-wrap {
+  margin-top: 1.25rem;
+  overflow-x: auto;
+}
+
+.variant-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.variant-table th,
+.variant-table td {
+  padding: 0.6rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  font-size: 0.9rem;
+}
+
+.variant-table input[type="text"],
+.variant-table input[type="number"] {
+  width: 100%;
+  min-width: 90px;
+  padding: 0.4rem 0.5rem;
+  margin-bottom: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+}
+
+.variant-table input[type="checkbox"] {
+  width: auto;
+}
