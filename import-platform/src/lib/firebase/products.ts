@@ -47,6 +47,14 @@ function fromFirestore(doc: any): Product {
           value: data.discount.value,
         }
       : undefined,
+
+    // ---- Variant system ----
+    // Arrays written by createProduct pass straight through Firestore
+    // as plain objects; guard with Array.isArray so a legacy doc with
+    // neither field (or malformed data) still maps to a valid Product
+    // with variants/attributes simply absent.
+    attributes: Array.isArray(data.attributes) ? data.attributes : undefined,
+    variants: Array.isArray(data.variants) ? data.variants : undefined,
   };
 }
 

@@ -32,6 +32,12 @@
   font-weight: 700;
 }
 
+.cart-item-variant {
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin: 0.2rem 0 0.5rem;
+}
+
 .cart-summary {
   background: white;
   padding: 1.5rem;

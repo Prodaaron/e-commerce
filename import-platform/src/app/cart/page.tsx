@@ -132,11 +132,15 @@ export default function CartPage() {
           <div className="cart-items">
             {items.map((item) => (
               <div
-                key={item.productId}
+                key={`${item.productId}-${item.variantId ?? "base"}`}
                 className="cart-item"
               >
                 <div>
                   <h3>{item.title}</h3>
+
+                  {item.variantLabel && (
+                    <p className="cart-item-variant">{item.variantLabel}</p>
+                  )}
 
                   <p>
                     Quantity: {item.quantity}
@@ -147,6 +151,7 @@ export default function CartPage() {
                       onClick={() => {
                         increaseQuantity(
                         item.productId,
+                        item.variantId,
                         auth.currentUser?.uid
                       );
                         loadCart();
@@ -159,6 +164,7 @@ export default function CartPage() {
                       onClick={() => {
                         decreaseQuantity(
                         item.productId,
+                        item.variantId,
                         auth.currentUser?.uid
                       );
                         loadCart();
@@ -171,6 +177,7 @@ export default function CartPage() {
                       onClick={() => {
                         removeFromCart(
                         item.productId,
+                        item.variantId,
                         auth.currentUser?.uid
                       );
                         loadCart();
