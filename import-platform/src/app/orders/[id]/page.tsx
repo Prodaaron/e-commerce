@@ -118,9 +118,11 @@ export default function OrderDetailsPage() {
 
         <div style={{ marginBottom: "20px" }}>
           {order.items?.map((item) => (
-            <div key={item.productId}>
+            <div key={`${item.productId}-${item.variantId ?? "base"}`}>
               <p>
-                {item.title} × {item.quantity}
+                {item.title}
+                {item.variantLabel ? ` (${item.variantLabel})` : ""} ×{" "}
+                {item.quantity}
               </p>
             </div>
           ))}

@@ -1,7 +1,7 @@
 import "@/styles/products.css";
 import { getProductBySlug } from "@/lib/firebase/products";
 import { notFound } from "next/navigation";
-import ProductActions from "@/components/products/ProductActions";
+import ProductPurchasePanel from "@/components/products/ProductPurchasePanel";
 
 export default async function ProductDetailsPage({
   params,
@@ -33,7 +33,7 @@ export default async function ProductDetailsPage({
           </div>
 
           {/* ALL ACTIONS MOVED HERE */}
-          <ProductActions product={product} />
+          <ProductPurchasePanel product={product} />
         </div>
       </div>
     </div>

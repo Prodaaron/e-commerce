@@ -1,18 +1,24 @@
 "use client";
 
 import { addToCart } from "@/lib/cart/cart";
-import { Product } from "@/types/product";
+import { Product, ProductVariant } from "@/types/product";
 import { auth } from "@/lib/firebase/config";
 import { useRouter } from "next/navigation";
+import { getVariantLabel } from "@/utils/variantLabel";
 
 interface AddToCartButtonProps {
   product: Product;
+  selectedVariant?: ProductVariant | null;
+  disabled?: boolean;
 }
 
 export default function AddToCartButton({
   product,
+  selectedVariant,
+  disabled,
 }: AddToCartButtonProps) {
   const router = useRouter();
+  const hasVariants = !!product.variants && product.variants.length > 0;
 
   const handleAddToCart = () => {
     const user = auth.currentUser;
@@ -23,24 +29,39 @@ export default function AddToCartButton({
       return;
     }
 
+    if (hasVariants && !selectedVariant) {
+      alert("Please select all options first");
+      return;
+    }
+
     addToCart({
       productId: product.id,
       title: product.title,
       slug: product.slug,
-      image: product.images[0] || "",
+      image: selectedVariant?.image || product.images[0] || "",
       price: product.price,
       discount: product.discount,
       quantity: 1,
 
       // ✅ THIS is the correct field now
       userId: user.uid,
+
+      variantId: selectedVariant?.id,
+      variantSku: selectedVariant?.sku,
+      variantLabel: getVariantLabel(product, selectedVariant),
+      variantAttributes: selectedVariant?.attributes,
+      variantStock: selectedVariant?.stock,
     });
 
     alert("Added to cart");
   };
 
   return (
-    <button onClick={handleAddToCart} className="btn-primary">
+    <button
+      onClick={handleAddToCart}
+      className="btn-primary"
+      disabled={disabled}
+    >
       Add To Cart
     </button>
   );

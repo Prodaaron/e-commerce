@@ -20,6 +20,15 @@ export interface OrderItem {
     type: "percent" | "fixed";
     value: number;
   };
+
+  // ---- Variant system (optional, backwards compatible) ----
+  // Carried through from the cart line so a fulfilled order still
+  // records which variant was ordered. Absent for simple products
+  // and for orders placed before this refactor.
+  variantId?: string;
+  variantSku?: string;
+  variantLabel?: string;
+  variantAttributes?: Record<string, string>;
 }
 
 export interface OrderTimelineEvent {

@@ -25,6 +25,12 @@ export async function createOrderFromCart(
     price: item.price,
     quantity: item.quantity,
     ...(item.discount ? { discount: item.discount } : {}),
+    ...(item.variantId ? { variantId: item.variantId } : {}),
+    ...(item.variantSku ? { variantSku: item.variantSku } : {}),
+    ...(item.variantLabel ? { variantLabel: item.variantLabel } : {}),
+    ...(item.variantAttributes
+      ? { variantAttributes: item.variantAttributes }
+      : {}),
   }));
 
   const totalAmount = items.reduce((sum, item) => {
