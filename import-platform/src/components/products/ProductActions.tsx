@@ -21,6 +21,11 @@ export default function ProductActions({
   const router = useRouter();
   const hasVariants = !!product.variants && product.variants.length > 0;
 
+  // Stock ceiling for this line: the selected variant's stock if this
+  // is a variant product, otherwise the simple product's own stock
+  // (undefined if untracked, meaning no client-side cap is applied).
+  const effectiveStock = hasVariants ? selectedVariant?.stock : product.stock;
+
   const handleOrderNow = async () => {
     const user = auth.currentUser;
 
@@ -49,7 +54,7 @@ export default function ProductActions({
       variantSku: selectedVariant?.sku,
       variantLabel: getVariantLabel(product, selectedVariant),
       variantAttributes: selectedVariant?.attributes,
-      variantStock: selectedVariant?.stock,
+      stock: effectiveStock,
     });
 
     router.push("/cart");

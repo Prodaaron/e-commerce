@@ -10,6 +10,8 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/config";
 import { uploadImageToImageKit } from "@/lib/imagekit/upload";
+import VariantStockEditor from "@/components/admin/VariantStockEditor";
+import type { ProductAttribute, ProductVariant } from "@/types/product";
 
 export default function EditProductPage() {
   const router = useRouter();
@@ -24,6 +26,7 @@ export default function EditProductPage() {
     slug: "",
     description: "",
     price: 0,
+    stock: 0,
     images: "",
     category: "",
     featured: false,
@@ -31,6 +34,13 @@ export default function EditProductPage() {
     discountType: "none",
     discountValue: 0,
   });
+
+  // Existing attribute definitions (read-only here -- adding/removing
+  // attributes or regenerating combinations stays the create page's
+  // job) and the editable variant list, if this product has any.
+  const [attributes, setAttributes] = useState<ProductAttribute[]>([]);
+  const [variants, setVariants] = useState<ProductVariant[]>([]);
+  const hasVariants = variants.length > 0;
 
   // LOAD PRODUCT
   useEffect(() => {
@@ -47,6 +57,7 @@ export default function EditProductPage() {
         slug: data.slug || "",
         description: data.description || "",
         price: data.price || 0,
+        stock: typeof data.stock === "number" ? data.stock : 0,
         images: (data.images || []).join(", "),
         category: data.category || "",
         featured: data.featured || false,
@@ -55,6 +66,9 @@ export default function EditProductPage() {
         discountType: data.discount?.type || "none",
         discountValue: data.discount?.value || 0,
       });
+
+      setAttributes(Array.isArray(data.attributes) ? data.attributes : []);
+      setVariants(Array.isArray(data.variants) ? data.variants : []);
     }
 
     fetchProduct();
@@ -128,6 +142,10 @@ export default function EditProductPage() {
                 type: form.discountType,
                 value: Number(form.discountValue),
               },
+
+        ...(hasVariants
+          ? { variants }
+          : { stock: Number(form.stock) || 0 }),
       });
 
       router.push("/admin/products");
@@ -158,6 +176,31 @@ export default function EditProductPage() {
         value={form.price}
         onChange={handleChange}
       />
+
+      {hasVariants ? (
+        <div className="variant-builder">
+          <h3>Variants</h3>
+          <p className="variant-builder-hint">
+            Adjust stock, SKU, or active status for existing combinations.
+            To add new attribute values or combinations, use the create page
+            workflow instead.
+          </p>
+
+          <VariantStockEditor
+            attributes={attributes}
+            variants={variants}
+            onChange={setVariants}
+          />
+        </div>
+      ) : (
+        <input
+          name="stock"
+          type="number"
+          placeholder="Stock"
+          value={form.stock}
+          onChange={handleChange}
+        />
+      )}
 
       <input
         name="images"

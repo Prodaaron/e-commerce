@@ -16,6 +16,10 @@ export default function AdminSidebar() {
           Products
         </Link>
 
+        <Link href="/admin/inventory">
+          Inventory
+        </Link>
+
         <Link href="/admin/orders">
           Orders
         </Link>

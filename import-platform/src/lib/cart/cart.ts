@@ -57,7 +57,7 @@ function isSameLine(
 export function addToCart(item: CartItem & { userId?: string }) {
   // Defensive guard: the UI should already disable adding an
   // out-of-stock variant, but never silently add a 0-stock line.
-  if (item.variantStock !== undefined && item.variantStock <= 0) {
+  if (item.stock !== undefined && item.stock <= 0) {
     return;
   }
 
@@ -69,13 +69,13 @@ export function addToCart(item: CartItem & { userId?: string }) {
     const nextQuantity = existingItem.quantity + item.quantity;
 
     existingItem.quantity =
-      existingItem.variantStock !== undefined
-        ? Math.min(nextQuantity, existingItem.variantStock)
+      existingItem.stock !== undefined
+        ? Math.min(nextQuantity, existingItem.stock)
         : nextQuantity;
   } else {
     cart.push(
-      item.variantStock !== undefined
-        ? { ...item, quantity: Math.min(item.quantity, item.variantStock) }
+      item.stock !== undefined
+        ? { ...item, quantity: Math.min(item.quantity, item.stock) }
         : item
     );
   }
@@ -116,7 +116,7 @@ export function increaseQuantity(
 
   const next = item.quantity + 1;
   item.quantity =
-    item.variantStock !== undefined ? Math.min(next, item.variantStock) : next;
+    item.stock !== undefined ? Math.min(next, item.stock) : next;
 
   saveCart(cart, userId);
   emitCartUpdate();

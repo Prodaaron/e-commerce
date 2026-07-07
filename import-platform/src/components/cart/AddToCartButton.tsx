@@ -20,6 +20,8 @@ export default function AddToCartButton({
   const router = useRouter();
   const hasVariants = !!product.variants && product.variants.length > 0;
 
+  const effectiveStock = hasVariants ? selectedVariant?.stock : product.stock;
+
   const handleAddToCart = () => {
     const user = auth.currentUser;
 
@@ -50,7 +52,7 @@ export default function AddToCartButton({
       variantSku: selectedVariant?.sku,
       variantLabel: getVariantLabel(product, selectedVariant),
       variantAttributes: selectedVariant?.attributes,
-      variantStock: selectedVariant?.stock,
+      stock: effectiveStock,
     });
 
     alert("Added to cart");

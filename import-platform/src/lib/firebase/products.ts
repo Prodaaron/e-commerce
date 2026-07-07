@@ -55,6 +55,7 @@ function fromFirestore(doc: any): Product {
     // with variants/attributes simply absent.
     attributes: Array.isArray(data.attributes) ? data.attributes : undefined,
     variants: Array.isArray(data.variants) ? data.variants : undefined,
+    stock: typeof data.stock === "number" ? data.stock : undefined,
   };
 }
 
