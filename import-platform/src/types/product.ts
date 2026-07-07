@@ -85,4 +85,10 @@ export interface Product {
   // Generated variant combinations. Absent/undefined means the
   // product is sold as a single SKU (legacy/simple product).
   variants?: ProductVariant[];
+
+  // Stock for a simple (non-variant) product. Only meaningful when
+  // `variants` is absent/empty -- a variant product tracks stock per
+  // variant instead. Absent/undefined means stock isn't tracked for
+  // this product (legacy behavior: unlimited / not enforced).
+  stock?: number;
 }

@@ -24,8 +24,11 @@ export interface CartItem {
   variantLabel?: string; // human-readable, e.g. "Black / 42"
   variantAttributes?: Record<string, string>;
 
-  // Stock at the moment this line was added/updated. Used client-side
+  // Stock at the moment this line was added/updated -- either a
+  // variant's stock or a simple product's own stock. Used client-side
   // to stop quantity increases past what was actually available;
-  // authoritative stock is still whatever's in Firestore at order time.
-  variantStock?: number;
+  // authoritative stock is still whatever's in Firestore at order
+  // time (enforced there by the order transaction). Undefined means
+  // stock isn't tracked for this line (legacy behavior: unlimited).
+  stock?: number;
 }

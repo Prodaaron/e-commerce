@@ -34,12 +34,22 @@ export default function ProductPurchasePanel({ product }: Props) {
     return findMatchingVariant(product.variants!, selection);
   }, [hasVariants, isSelectionComplete, product.variants, selection]);
 
-  const isOutOfStock =
+  const isVariantOutOfStock =
     hasVariants &&
     isSelectionComplete &&
     (!selectedVariant || !selectedVariant.active || selectedVariant.stock <= 0);
 
-  const actionsDisabled = hasVariants && (!isSelectionComplete || isOutOfStock);
+  // Simple products only have a stock ceiling to check if it's
+  // actually tracked (product.stock is undefined on legacy/untracked
+  // products, which stay unrestricted like before this feature).
+  const isSimpleOutOfStock =
+    !hasVariants && product.stock !== undefined && product.stock <= 0;
+
+  const actionsDisabled =
+    (hasVariants && (!isSelectionComplete || isVariantOutOfStock)) ||
+    isSimpleOutOfStock;
+
+  const showSimpleStockStatus = !hasVariants && product.stock !== undefined;
 
   return (
     <div className="product-purchase-panel">
@@ -54,7 +64,7 @@ export default function ProductPurchasePanel({ product }: Props) {
       {hasVariants && (
         <p
           className={
-            isOutOfStock
+            isVariantOutOfStock
               ? "variant-stock-status variant-stock-status-out"
               : "variant-stock-status"
           }
@@ -69,6 +79,22 @@ export default function ProductPurchasePanel({ product }: Props) {
             ? "Out of stock"
             : selectedVariant.stock <= 5
             ? `Only ${selectedVariant.stock} left in stock`
+            : "In stock"}
+        </p>
+      )}
+
+      {showSimpleStockStatus && (
+        <p
+          className={
+            isSimpleOutOfStock
+              ? "variant-stock-status variant-stock-status-out"
+              : "variant-stock-status"
+          }
+        >
+          {isSimpleOutOfStock
+            ? "Out of stock"
+            : product.stock! <= 5
+            ? `Only ${product.stock} left in stock`
             : "In stock"}
         </p>
       )}

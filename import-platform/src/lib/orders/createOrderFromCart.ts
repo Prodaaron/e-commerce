@@ -30,15 +30,16 @@ function describeCartItem(item: CartItem) {
 /**
  * Places an order from the current cart as a single atomic Firestore
  * transaction: every affected product doc is read, each ordered
- * variant's stock is validated and decremented, and the order is
- * created -- all in the same transaction, so it either fully commits
- * or fully fails together. This is what actually prevents two
- * concurrent checkouts from both taking the last unit of the same
- * variant; without a transaction, two reads could both see stock=1
- * and both proceed.
+ * variant's stock (or a simple product's own stock) is validated and
+ * decremented, and the order is created -- all in the same
+ * transaction, so it either fully commits or fully fails together.
+ * This is what actually prevents two concurrent checkouts from both
+ * taking the last unit of the same variant/product; without a
+ * transaction, two reads could both see stock=1 and both proceed.
  *
- * Simple (non-variant) products have no stock field yet, so they're
- * skipped here -- see roadmap item 8 for general inventory tracking.
+ * A product with no stock field at all (legacy, created before
+ * inventory tracking existed) is treated as untracked/unlimited, same
+ * as before this feature.
  */
 export async function createOrderFromCart(
   deliveryInfo?: OrderDeliveryInfo
@@ -82,50 +83,78 @@ export async function createOrderFromCart(
     }
 
     // ---- VALIDATE + DECREMENT PHASE ----
-    // Working copies of each affected product's variants array, so
-    // multiple cart lines against the same product accumulate their
-    // decrements before a single write per product.
-    const pendingVariants = new Map<string, ProductVariant[]>();
+    // Per-product pending write, accumulating decrements from every
+    // cart line against that product before a single write per
+    // product. A product only ever has one of `variants` (decremented
+    // per matching variant id) or a top-level `stock` (decremented
+    // directly) in play at once, driven by whether the cart line
+    // carries a variantId.
+    const pendingUpdates = new Map<
+      string,
+      { variants?: ProductVariant[]; stock?: number }
+    >();
 
     for (const item of cart) {
-      if (!item.variantId) continue; // simple product: no stock to check
-
       const data = productSnaps.get(item.productId)!.data() as Product;
-      const variants =
-        pendingVariants.get(item.productId) ??
-        (Array.isArray(data.variants) ? [...data.variants] : []);
 
-      const variantIndex = variants.findIndex((v) => v.id === item.variantId);
+      if (item.variantId) {
+        const pending = pendingUpdates.get(item.productId) ?? {};
+        const variants =
+          pending.variants ??
+          (Array.isArray(data.variants) ? [...data.variants] : []);
 
-      if (variantIndex === -1) {
-        throw new Error(`"${describeCartItem(item)}" is no longer available.`);
+        const variantIndex = variants.findIndex((v) => v.id === item.variantId);
+
+        if (variantIndex === -1) {
+          throw new Error(`"${describeCartItem(item)}" is no longer available.`);
+        }
+
+        const variant = variants[variantIndex];
+
+        if (!variant.active) {
+          throw new Error(`"${describeCartItem(item)}" is no longer available.`);
+        }
+
+        if (variant.stock < item.quantity) {
+          throw new Error(
+            variant.stock <= 0
+              ? `"${describeCartItem(item)}" just sold out.`
+              : `Only ${variant.stock} left of "${describeCartItem(item)}" -- please lower the quantity.`
+          );
+        }
+
+        variants[variantIndex] = {
+          ...variant,
+          stock: variant.stock - item.quantity,
+        };
+        pendingUpdates.set(item.productId, { ...pending, variants });
+      } else {
+        // Simple product. Untracked (no stock field at all) means
+        // unlimited, same as before this feature -- skip the check.
+        if (typeof data.stock !== "number") continue;
+
+        const pending = pendingUpdates.get(item.productId) ?? {};
+        const currentStock = pending.stock ?? data.stock;
+
+        if (currentStock < item.quantity) {
+          throw new Error(
+            currentStock <= 0
+              ? `"${describeCartItem(item)}" just sold out.`
+              : `Only ${currentStock} left of "${describeCartItem(item)}" -- please lower the quantity.`
+          );
+        }
+
+        pendingUpdates.set(item.productId, {
+          ...pending,
+          stock: currentStock - item.quantity,
+        });
       }
-
-      const variant = variants[variantIndex];
-
-      if (!variant.active) {
-        throw new Error(`"${describeCartItem(item)}" is no longer available.`);
-      }
-
-      if (variant.stock < item.quantity) {
-        throw new Error(
-          variant.stock <= 0
-            ? `"${describeCartItem(item)}" just sold out.`
-            : `Only ${variant.stock} left of "${describeCartItem(item)}" -- please lower the quantity.`
-        );
-      }
-
-      variants[variantIndex] = {
-        ...variant,
-        stock: variant.stock - item.quantity,
-      };
-      pendingVariants.set(item.productId, variants);
     }
 
     // ---- WRITE PHASE ----
-    for (const [productId, variants] of pendingVariants) {
+    for (const [productId, update] of pendingUpdates) {
       transaction.update(productRefs.get(productId)!, {
-        variants,
+        ...update,
         updatedAt: serverTimestamp(),
       });
     }

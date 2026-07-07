@@ -22,6 +22,7 @@ interface ProductFormState {
   slug: string;
   description: string;
   price: number;
+  stock: number;
   images: string;
   category: ProductCategory | "";
   featured: boolean;
@@ -41,6 +42,7 @@ export default function CreateProductPage() {
     slug: "",
     description: "",
     price: 0,
+    stock: 0,
     images: "",
     category: "",
     featured: false,
@@ -203,7 +205,9 @@ export default function CreateProductPage() {
             }
           : {}),
         ...(usedAttributes.length > 0 ? { attributes: usedAttributes } : {}),
-        ...(variants.length > 0 ? { variants } : {}),
+        ...(variants.length > 0
+          ? { variants }
+          : { stock: Number(form.stock) || 0 }),
       });
 
       router.push("/admin/products");
@@ -234,6 +238,16 @@ export default function CreateProductPage() {
         placeholder="Price"
         onChange={handleChange}
       />
+
+      {variants.length === 0 && (
+        <input
+          name="stock"
+          type="number"
+          placeholder="Stock"
+          value={form.stock}
+          onChange={handleChange}
+        />
+      )}
 
       <input
         name="images"
