@@ -1,4 +1,11 @@
 import { CartItem } from "@/types/cart";
+import { getDiscountedPrice, getUnitPrice } from "@/utils/pricing";
+
+// Re-exported for existing callers; the actual implementation now
+// lives in utils/pricing.ts as the single source of truth (this used
+// to be duplicated here as getDiscountedPrice AND getFinalPrice with
+// identical bodies, plus a third copy inline in ProductCard).
+export { getDiscountedPrice };
 
 const CART_EVENT = "cart_updated";
 
@@ -158,55 +165,64 @@ export function clearCart(userId?: string) {
 }
 
 /**
- * DISCOUNT CALCULATION
+ * PRICED CART
+ *
+ * Resolves the actual per-line unit price for each cart item,
+ * including bulk distributor pricing where eligible. Bulk tier
+ * eligibility is based on the TOTAL quantity of a product across all
+ * its cart lines (e.g. all variants combined), not just one line --
+ * a distributor ordering 6 Black + 5 White of the same product still
+ * qualifies for a 10+ tier.
+ *
+ * `isDistributor` is for DISPLAY only here -- it only affects what
+ * the customer sees in their own cart. The order transaction never
+ * trusts this; it independently re-verifies distributorStatus from
+ * Firestore and recomputes price from scratch. See
+ * lib/orders/createOrderFromCart.ts.
  */
-export function getDiscountedPrice(
-  price: number,
-  discount?: {
-    type: "percent" | "fixed";
-    value: number;
-  }
-) {
-  if (!discount) return price;
+export interface PricedCartLine {
+  item: CartItem;
+  unitPrice: number;
+  lineTotal: number;
+}
 
-  if (discount.type === "percent") {
-    return price - (price * discount.value) / 100;
+export function getPricedCart(
+  userId?: string,
+  isDistributor = false
+): PricedCartLine[] {
+  const cart = getCart(userId);
+
+  const quantityByProduct = new Map<string, number>();
+  for (const item of cart) {
+    quantityByProduct.set(
+      item.productId,
+      (quantityByProduct.get(item.productId) ?? 0) + item.quantity
+    );
   }
 
-  return Math.max(0, price - discount.value);
+  return cart.map((item) => {
+    const productQuantity = quantityByProduct.get(item.productId) ?? item.quantity;
+
+    const unitPrice = getUnitPrice(
+      {
+        price: item.price,
+        discount: item.discount,
+        bulkPricingTiers: item.bulkPricingTiers,
+      },
+      productQuantity,
+      isDistributor
+    );
+
+    return { item, unitPrice, lineTotal: unitPrice * item.quantity };
+  });
 }
 
 /**
  * CART TOTAL
  */
-export function getCartTotal(userId?: string) {
-  const cart = getCart(userId);
-
-  return cart.reduce((total, item) => {
-    const discountedPrice = getDiscountedPrice(
-      item.price,
-      item.discount
-    );
-
-    return total + discountedPrice * item.quantity;
-  }, 0);
-}
-
-/**
- * FINAL PRICE (single product)
- */
-export function getFinalPrice(
-  price: number,
-  discount?: {
-    type: "percent" | "fixed";
-    value: number;
-  }
-) {
-  if (!discount) return price;
-
-  if (discount.type === "percent") {
-    return price - (price * discount.value) / 100;
-  }
-
-  return Math.max(0, price - discount.value);
+export function getCartTotal(userId?: string, isDistributor = false): number {
+  return getPricedCart(userId, isDistributor).reduce(
+    (sum, line) => sum + line.lineTotal,
+    0
+  );
 }

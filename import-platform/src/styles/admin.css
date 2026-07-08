@@ -412,6 +412,45 @@
   width: auto;
 }
 
+.bulk-tier-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+
+  margin-top: 1rem;
+}
+
+.bulk-tier-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 1rem;
+}
+
+.bulk-tier-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.bulk-tier-row input {
+  width: 140px;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: inherit;
+}
+
+.bulk-tier-remove-btn {
+  padding: 0.5rem 0.9rem;
+  background: #fde8e8;
+  color: #b91c1c;
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+
 /* ---- Inventory page ---- */
 
 .inventory-list {

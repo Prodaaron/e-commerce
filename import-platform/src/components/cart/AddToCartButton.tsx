@@ -53,6 +53,7 @@ export default function AddToCartButton({
       variantLabel: getVariantLabel(product, selectedVariant),
       variantAttributes: selectedVariant?.attributes,
       stock: effectiveStock,
+      bulkPricingTiers: product.bulkPricingTiers,
     });
 
     alert("Added to cart");

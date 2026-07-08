@@ -55,6 +55,7 @@ export default function ProductActions({
       variantLabel: getVariantLabel(product, selectedVariant),
       variantAttributes: selectedVariant?.attributes,
       stock: effectiveStock,
+      bulkPricingTiers: product.bulkPricingTiers,
     });
 
     router.push("/cart");

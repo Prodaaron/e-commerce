@@ -9,6 +9,7 @@ import {
 
 import { auth, db } from "@/lib/firebase/config";
 import { doc, getDoc } from "firebase/firestore";
+import type { DistributorApplication, DistributorStatus } from "@/types/user";
 
 type AppUser = {
   uid: string;
@@ -16,6 +17,8 @@ type AppUser = {
   fullName?: string;
   phone?: string;
   role?: string;
+  distributorStatus?: DistributorStatus;
+  distributorApplication?: DistributorApplication;
 };
 
 export function useAuth() {

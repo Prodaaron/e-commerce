@@ -146,6 +146,21 @@ export default function ProfilePage() {
               <span>{memberSince}</span>
             </div>
 
+            <div className="profile-row">
+              <span>Certified Distributor Program</span>
+              <span>
+                <a href="/account/distributor">
+                  {user?.distributorStatus === "approved"
+                    ? "Approved ✓"
+                    : user?.distributorStatus === "pending"
+                    ? "Application pending"
+                    : user?.distributorStatus === "rejected"
+                    ? "Not approved — view details"
+                    : "Apply now"}
+                </a>
+              </span>
+            </div>
+
             {editing ? (
               <div className="profile-actions">
                 <button
