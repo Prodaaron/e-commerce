@@ -186,3 +186,42 @@
 .variant-stock-status-out {
   color: #b91c1c;
 }
+
+.bulk-pricing-panel {
+  margin-bottom: 1rem;
+  padding: 1rem 1.25rem;
+
+  background: #f0f7ff;
+  border-radius: 12px;
+}
+
+.bulk-pricing-panel h4 {
+  margin-bottom: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.bulk-pricing-table {
+  width: 100%;
+  font-size: 0.9rem;
+}
+
+.bulk-pricing-table td {
+  padding: 0.25rem 0;
+}
+
+.bulk-pricing-table td:last-child {
+  text-align: right;
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.bulk-pricing-teaser {
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-bottom: 1rem;
+}
+
+.bulk-pricing-teaser a {
+  color: var(--primary);
+  font-weight: 600;
+}

@@ -11,7 +11,8 @@ import {
 import { db } from "@/lib/firebase/config";
 import { uploadImageToImageKit } from "@/lib/imagekit/upload";
 import VariantStockEditor from "@/components/admin/VariantStockEditor";
-import type { ProductAttribute, ProductVariant } from "@/types/product";
+import BulkPricingTierEditor from "@/components/admin/BulkPricingTierEditor";
+import type { BulkPricingTier, ProductAttribute, ProductVariant } from "@/types/product";
 
 export default function EditProductPage() {
   const router = useRouter();
@@ -42,6 +43,10 @@ export default function EditProductPage() {
   const [variants, setVariants] = useState<ProductVariant[]>([]);
   const hasVariants = variants.length > 0;
 
+  const [bulkPricingTiers, setBulkPricingTiers] = useState<BulkPricingTier[]>(
+    []
+  );
+
   // LOAD PRODUCT
   useEffect(() => {
     async function fetchProduct() {
@@ -69,6 +74,9 @@ export default function EditProductPage() {
 
       setAttributes(Array.isArray(data.attributes) ? data.attributes : []);
       setVariants(Array.isArray(data.variants) ? data.variants : []);
+      setBulkPricingTiers(
+        Array.isArray(data.bulkPricingTiers) ? data.bulkPricingTiers : []
+      );
     }
 
     fetchProduct();
@@ -146,6 +154,8 @@ export default function EditProductPage() {
         ...(hasVariants
           ? { variants }
           : { stock: Number(form.stock) || 0 }),
+
+        bulkPricingTiers,
       });
 
       router.push("/admin/products");
@@ -247,6 +257,20 @@ export default function EditProductPage() {
           onChange={handleChange}
         />
       )}
+
+      {/* BULK / DISTRIBUTOR PRICING */}
+      <div className="variant-builder">
+        <h3>Bulk Pricing (Certified Distributors Only)</h3>
+        <p className="variant-builder-hint">
+          Quantity price breaks that only apply to approved certified
+          distributors -- regular customers never see or get these prices.
+        </p>
+
+        <BulkPricingTierEditor
+          tiers={bulkPricingTiers}
+          onChange={setBulkPricingTiers}
+        />
+      </div>
 
       <label>
         <input

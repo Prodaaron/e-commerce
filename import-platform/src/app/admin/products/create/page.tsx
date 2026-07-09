@@ -11,7 +11,9 @@ import {
   getCategoryDefinition,
 } from "@/constants/productCategories";
 import { generateVariants, mergeVariants } from "@/utils/generateVariants";
+import BulkPricingTierEditor from "@/components/admin/BulkPricingTierEditor";
 import type {
+  BulkPricingTier,
   ProductAttribute,
   ProductCategory,
   ProductVariant,
@@ -69,6 +71,12 @@ export default function CreateProductPage() {
   // Generated variant combinations, editable by the admin
   // (stock / sku / active) before submit.
   const [variants, setVariants] = useState<ProductVariant[]>([]);
+
+  // Distributor-only bulk pricing tiers. Independent of variants --
+  // applies to the base product price regardless of variant.
+  const [bulkPricingTiers, setBulkPricingTiers] = useState<BulkPricingTier[]>(
+    []
+  );
 
   const categoryDefinition = useMemo(
     () => (form.category ? getCategoryDefinition(form.category) : undefined),
@@ -208,6 +216,7 @@ export default function CreateProductPage() {
         ...(variants.length > 0
           ? { variants }
           : { stock: Number(form.stock) || 0 }),
+        ...(bulkPricingTiers.length > 0 ? { bulkPricingTiers } : {}),
       });
 
       router.push("/admin/products");
@@ -408,6 +417,20 @@ export default function CreateProductPage() {
           onChange={handleChange}
         />
       )}
+
+      {/* BULK / DISTRIBUTOR PRICING */}
+      <div className="variant-builder">
+        <h3>Bulk Pricing (Certified Distributors Only)</h3>
+        <p className="variant-builder-hint">
+          Quantity price breaks that only apply to approved certified
+          distributors -- regular customers never see or get these prices.
+        </p>
+
+        <BulkPricingTierEditor
+          tiers={bulkPricingTiers}
+          onChange={setBulkPricingTiers}
+        />
+      </div>
 
       <label>
         <input type="checkbox" name="featured" onChange={handleChange} />

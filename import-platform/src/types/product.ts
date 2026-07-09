@@ -49,6 +49,24 @@ export interface ProductVariant {
   image?: string; // planned: per-variant image support
 }
 
+/* -----------------------------
+   Bulk / wholesale pricing
+   ------------------------------
+   Distributor-only quantity price breaks, e.g. "10+ units: 450 ETB
+   each". Absolute unit price per tier, not a percent-off -- clearer
+   for a business buyer and avoids ambiguity about stacking with the
+   standalone `discount` field below (they don't stack: an approved
+   distributor who meets a tier gets the tier price instead of the
+   regular discounted price -- see utils/pricing.ts).
+
+   Applies at the product level (uniform across all of a product's
+   variants, if it has any) rather than per-variant in this pass.
+------------------------------ */
+export interface BulkPricingTier {
+  minQuantity: number;
+  price: number; // absolute unit price at/above minQuantity
+}
+
 export interface Product {
   id: string;
 
@@ -91,4 +109,9 @@ export interface Product {
   // variant instead. Absent/undefined means stock isn't tracked for
   // this product (legacy behavior: unlimited / not enforced).
   stock?: number;
+
+  // Distributor-only bulk pricing. Absent/undefined means this
+  // product has no wholesale tiers -- approved distributors just pay
+  // the regular (possibly discounted) price like anyone else.
+  bulkPricingTiers?: BulkPricingTier[];
 }

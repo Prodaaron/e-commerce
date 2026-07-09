@@ -1,6 +1,7 @@
 import Link from "next/link";
 import "@/styles/products.css";
 import { Product } from "@/types/product";
+import { getDiscountedPrice } from "@/utils/pricing";
 
 interface ProductCardProps {
   product: Product;
@@ -14,19 +15,9 @@ export default function ProductCard({ product }: ProductCardProps) {
   discount !== null &&
   discount.value > 0;
 
-  let finalPrice = product.price;
-
-  if (hasDiscount) {
-    if (discount?.type === "percent") {
-      finalPrice =
-        product.price -
-        (product.price * discount.value) / 100;
-    }
-
-    if (discount?.type === "fixed") {
-      finalPrice = product.price - discount.value;
-    }
-  }
+  const finalPrice = hasDiscount
+    ? getDiscountedPrice(product.price, discount)
+    : product.price;
 
   const productLink = product.slug
     ? `/products/${product.slug}`

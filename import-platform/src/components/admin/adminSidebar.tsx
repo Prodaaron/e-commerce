@@ -32,6 +32,10 @@ export default function AdminSidebar() {
           Customers
         </Link>
 
+        <Link href="/admin/distributors">
+          Distributors
+        </Link>
+
         <Link href="/admin/settings">
           Settings
         </Link>

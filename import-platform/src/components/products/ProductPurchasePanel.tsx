@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Product, ProductVariant } from "@/types/product";
 import VariantSelector from "./VariantSelector";
 import ProductActions from "./ProductActions";
+import { useAuth } from "@/hooks/useAuth";
 
 interface Props {
   product: Product;
@@ -21,6 +22,10 @@ function findMatchingVariant(
 }
 
 export default function ProductPurchasePanel({ product }: Props) {
+  const { user } = useAuth();
+  const isDistributor = user?.distributorStatus === "approved";
+  const hasBulkTiers = !!product.bulkPricingTiers && product.bulkPricingTiers.length > 0;
+
   const hasVariants = !!product.variants && product.variants.length > 0;
   const attributes = product.attributes ?? [];
 
@@ -96,6 +101,32 @@ export default function ProductPurchasePanel({ product }: Props) {
             : product.stock! <= 5
             ? `Only ${product.stock} left in stock`
             : "In stock"}
+        </p>
+      )}
+
+      {hasBulkTiers && isDistributor && (
+        <div className="bulk-pricing-panel">
+          <h4>Your Distributor Pricing</h4>
+          <table className="bulk-pricing-table">
+            <tbody>
+              {product.bulkPricingTiers!
+                .slice()
+                .sort((a, b) => a.minQuantity - b.minQuantity)
+                .map((tier) => (
+                  <tr key={tier.minQuantity}>
+                    <td>{tier.minQuantity}+ units</td>
+                    <td>{tier.price.toLocaleString()} ETB each</td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {hasBulkTiers && !isDistributor && (
+        <p className="bulk-pricing-teaser">
+          Certified distributors get bulk pricing on this product.{" "}
+          <a href="/account/distributor">Apply now</a>
         </p>
       )}
 

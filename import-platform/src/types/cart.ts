@@ -31,4 +31,13 @@ export interface CartItem {
   // time (enforced there by the order transaction). Undefined means
   // stock isn't tracked for this line (legacy behavior: unlimited).
   stock?: number;
+
+  // Snapshot of the product's bulk pricing tiers, if any, so the
+  // cart can display/compute distributor tier pricing without a
+  // fresh Firestore read on every render. This is DISPLAY ONLY --
+  // the order transaction always re-reads the product doc and the
+  // buyer's verified distributorStatus and recomputes price from
+  // scratch, never trusting anything client-side. See
+  // lib/orders/createOrderFromCart.ts.
+  bulkPricingTiers?: { minQuantity: number; price: number }[];
 }
