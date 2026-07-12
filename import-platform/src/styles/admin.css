@@ -161,12 +161,23 @@
 
 .admin-payments-grid {
   grid-template-columns:
+    1fr
+    1.3fr
     1.2fr
-    1.5fr
-    1fr
-    1fr
-    1fr
-    1.4fr;
+    1.1fr
+    0.9fr
+    1.6fr;
+}
+
+.payment-amount-mismatch {
+  color: #b91c1c;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.payment-gateway-status {
+  color: var(--muted);
+  font-size: 0.8rem;
 }
 
 .admin-customers-grid {
@@ -537,4 +548,46 @@
   font-size: 0.85rem;
   font-weight: 600;
   color: #1a8f3c;
+}
+
+/* ---- Admin settings page ---- */
+
+.settings-card {
+  max-width: 700px;
+  margin-top: 1.5rem;
+}
+
+.settings-payment-options {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+
+  margin-top: 1.25rem;
+}
+
+.settings-payment-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+
+  padding: 1rem 1.25rem;
+  border: 2px solid var(--border);
+  border-radius: 12px;
+
+  cursor: pointer;
+}
+
+.settings-payment-option input {
+  margin-top: 0.3rem;
+}
+
+.settings-payment-option p {
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-top: 0.3rem;
+}
+
+.settings-payment-option-active {
+  border-color: var(--primary);
+  background: #f0f7ff;
 }

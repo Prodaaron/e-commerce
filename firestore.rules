@@ -113,6 +113,16 @@ match /payments/{paymentId} {
 }
 
 // =========================
+// SETTINGS
+// =========================
+match /settings/{settingId} {
+  // Public read -- just which payment method is active, not
+  // sensitive. Only an admin can change it.
+  allow read: if true;
+  allow write: if isAdmin();
+}
+
+// =========================
 // DEFAULT DENY
 // =========================
 match /{document=**} {
