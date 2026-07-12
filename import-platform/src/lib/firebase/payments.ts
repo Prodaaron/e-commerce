@@ -12,6 +12,7 @@ import {
 
 import { db } from "@/lib/firebase/config";
 import {
+  ChapaPaymentReference,
   Payment,
   PaymentProofStorageRef,
   PaymentStatus,
@@ -56,6 +57,7 @@ export async function createPaymentProof({
     orderId,
     customerId,
     amount,
+    method: "screenshot",
     proof: paymentProof,
     ...(paymentProof.url ? { proofImageUrl: paymentProof.url } : {}),
     status: "pending",
@@ -64,6 +66,76 @@ export async function createPaymentProof({
   });
 
   return docRef.id;
+}
+
+interface CreateChapaPaymentInput {
+  orderId: string;
+  customerId: string;
+  amount: number;
+  gatewayRef: ChapaPaymentReference;
+}
+
+/**
+ * Records a Chapa payment after a successful verify-on-return check
+ * (see app/api/payments/chapa/verify + app/orders/[id]/page.tsx).
+ * Still lands as status "pending" -- Chapa's own confirmation is
+ * attached as gatewayRef for the admin to see, but the actual
+ * Firestore write goes through the same client-authenticated path as
+ * the screenshot flow, so it gets the same final admin review rather
+ * than being treated as self-authoritative. See the comment on
+ * ChapaPaymentReference in types/payment.ts for why.
+ */
+export async function createChapaPayment({
+  orderId,
+  customerId,
+  amount,
+  gatewayRef,
+}: CreateChapaPaymentInput) {
+  const docRef = await addDoc(collection(db, "payments"), {
+    orderId,
+    customerId,
+    amount,
+    method: "chapa",
+    gatewayRef: {
+      txRef: gatewayRef.txRef,
+      status: gatewayRef.status,
+      verifiedAt: gatewayRef.verifiedAt,
+      ...(gatewayRef.chapaTransactionId
+        ? { chapaTransactionId: gatewayRef.chapaTransactionId }
+        : {}),
+    },
+    status: "pending",
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+
+  return docRef.id;
+}
+
+function mapPaymentDoc(id: string, data: any): Payment {
+  return {
+    id,
+    ...data,
+    // Legacy docs (created before the method field existed) were
+    // always screenshot-based -- default rather than leaving
+    // undefined so every consumer can rely on it being set.
+    method: data.method || "screenshot",
+    proof:
+      data.proof ||
+      (data.proofImageUrl
+        ? {
+            provider: "external",
+            url: data.proofImageUrl,
+            uploadedAt: data.createdAt?.toDate?.() ?? new Date(),
+          }
+        : undefined),
+    gatewayRef: data.gatewayRef
+      ? {
+          ...data.gatewayRef,
+          verifiedAt: data.gatewayRef.verifiedAt?.toDate?.() ?? new Date(),
+        }
+      : undefined,
+  } as Payment;
 }
 
 export async function getPaymentByOrderId(
@@ -85,21 +157,7 @@ export async function getPaymentByOrderId(
   if (snapshot.empty) return null;
 
   const doc = snapshot.docs[0];
-  const data = doc.data();
-
-  return {
-    id: doc.id,
-    ...data,
-    proof:
-      data.proof ||
-      (data.proofImageUrl
-        ? {
-            provider: "external",
-            url: data.proofImageUrl,
-            uploadedAt: data.createdAt?.toDate?.() ?? new Date(),
-          }
-        : undefined),
-  } as Payment;
+  return mapPaymentDoc(doc.id, doc.data());
 }
 
 export async function getAllPayments(): Promise<Payment[]> {
@@ -110,23 +168,7 @@ export async function getAllPayments(): Promise<Payment[]> {
 
   const snapshot = await getDocs(q);
 
-  return snapshot.docs.map((doc) => {
-    const data = doc.data();
-
-    return {
-      id: doc.id,
-      ...data,
-      proof:
-        data.proof ||
-        (data.proofImageUrl
-          ? {
-              provider: "external",
-              url: data.proofImageUrl,
-              uploadedAt: data.createdAt?.toDate?.() ?? new Date(),
-            }
-          : undefined),
-    } as Payment;
-  });
+  return snapshot.docs.map((doc) => mapPaymentDoc(doc.id, doc.data()));
 }
 
 export async function updatePaymentStatus(

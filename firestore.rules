@@ -1,0 +1,132 @@
+rules_version = '2';
+service cloud.firestore {
+match /databases/{database}/documents {
+
+function isAdmin() {
+  return request.auth != null &&
+    get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ["admin", "super_admin"];
+}
+
+// =========================
+// USERS
+// =========================
+match /users/{userId} {
+  allow read: if request.auth != null
+              && (
+                   request.auth.uid == userId
+                   || isAdmin()
+              );
+
+  allow create: if request.auth != null
+                && request.auth.uid == userId
+                && request.resource.data.role == "customer";
+
+  allow update: if request.auth != null
+                && (
+                     isAdmin()
+                     || (
+                          // A user may edit their own doc (profile
+                          // fields, submitting a distributor
+                          // application), but can never change their
+                          // own role, and can never move their own
+                          // distributorStatus to "approved" or
+                          // "rejected" -- only an admin can do that
+                          // (via approveDistributor/rejectDistributor).
+                          // Submitting/resubmitting an application
+                          // (-> "pending") is still allowed. This is
+                          // what actually closes the self-approval
+                          // hole for bulk/wholesale pricing.
+                          request.auth.uid == userId
+                          && request.resource.data.role == resource.data.role
+                          && (
+                               request.resource.data.get('distributorStatus', 'none')
+                                 == resource.data.get('distributorStatus', 'none')
+                               || request.resource.data.get('distributorStatus', 'none') == 'pending'
+                          )
+                     )
+                );
+
+  allow delete: if false;
+}
+
+// =========================
+// PRODUCTS
+// =========================
+match /products/{productId} {
+  // Public storefront (only active products later can be refined)
+  allow read: if true;
+
+  // Full write access: admin only.
+  allow create, delete: if isAdmin();
+
+  allow update: if isAdmin()
+                || (
+                     // Checkout needs to decrement stock/variants as
+                     // part of placing an order (see
+                     // createOrderFromCart's Firestore transaction).
+                     // This allows ANY signed-in user to write ONLY
+                     // those fields -- nothing else on a product can
+                     // change through this path (price, title,
+                     // images, etc. stay admin-only).
+                     //
+                     // Ceiling, stated plainly: this does not verify
+                     // the decrement amount is correct, or that the
+                     // requester actually has the item in a real
+                     // cart. That level of guarantee needs
+                     // server-side logic (Cloud Functions); pure
+                     // declarative rules can restrict WHICH fields
+                     // change and WHO can change them, not validate
+                     // the arithmetic against external state.
+                     request.auth != null
+                     && request.resource.data.diff(resource.data).affectedKeys()
+                          .hasOnly(['variants', 'stock', 'updatedAt'])
+                );
+}
+
+// =========================
+// ORDERS
+// =========================
+match /orders/{orderId} {
+  allow read: if isAdmin()
+              || (request.auth != null
+                  && resource.data.customerId == request.auth.uid);
+  allow create: if request.auth != null
+                && request.resource.data.customerId == request.auth.uid;
+  allow update: if isAdmin();
+  allow delete: if false;
+}
+
+// =========================
+// PAYMENTS
+// =========================
+match /payments/{paymentId} {
+  allow create: if request.auth != null
+    && request.resource.data.customerId == request.auth.uid
+    && get(/databases/$(database)/documents/orders/$(request.resource.data.orderId)).data.customerId == request.auth.uid;
+  allow read: if request.auth != null
+    && (
+      resource.data.customerId == request.auth.uid
+      || isAdmin()
+    );
+  allow update: if isAdmin();
+  allow delete: if false;
+}
+
+// =========================
+// SETTINGS
+// =========================
+match /settings/{settingId} {
+  // Public read -- just which payment method is active, not
+  // sensitive. Only an admin can change it.
+  allow read: if true;
+  allow write: if isAdmin();
+}
+
+// =========================
+// DEFAULT DENY
+// =========================
+match /{document=**} {
+  allow read, write: if false;
+}
+}
+}

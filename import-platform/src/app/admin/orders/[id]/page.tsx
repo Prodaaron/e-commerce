@@ -76,6 +76,7 @@ export default function OrderDetailsPage() {
         orderId: order.id,
         customerId: user.uid,
         amount: order.totalAmount,
+        method: "screenshot",
         proof,
         proofImageUrl: proof.url,
         status: "pending",
