@@ -56,6 +56,20 @@ export async function createOrderFromCart(
     throw new Error("Cart is empty");
   }
 
+  // Safety net behind the cart page's own guard (which pulls this
+  // from the customer's profile and shouldn't let them get here
+  // without it) -- never place an order with missing delivery info.
+  if (
+    !deliveryInfo?.fullName?.trim() ||
+    !deliveryInfo?.phone?.trim() ||
+    !deliveryInfo?.city?.trim() ||
+    !deliveryInfo?.address?.trim()
+  ) {
+    throw new Error(
+      "Please add your delivery details to your profile before ordering."
+    );
+  }
+
   const orderRef = doc(collection(db, "orders"));
   const buyerRef = doc(db, "users", user.uid);
 

@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 
 import "@/styles/cart.css";
 import ProtectedRoute from "@/components/common/ProtectedRoute";
 import { useAuth } from "@/hooks/useAuth";
+import { hasCompleteProfile } from "@/lib/firebase/user";
 
 import {
   getPricedCart,
@@ -22,51 +24,27 @@ import { useRouter } from "next/navigation";
 export default function CartPage() {
   const { user, loading: authLoading } = useAuth();
   const isDistributor = user?.distributorStatus === "approved";
+  const profileComplete = hasCompleteProfile(user);
 
   const [lines, setLines] = useState<PricedCartLine[]>([]);
   const [subtotal, setSubtotal] = useState(0);
 
   const router = useRouter();
   const [loading, setLoading] = useState(false);
-  const [deliveryInfo, setDeliveryInfo] = useState({
-    fullName: "",
-    phone: "",
-    city: "",
-    address: "",
-    notes: "",
-  });
-
-  const handleDeliveryChange = (
-    field: keyof typeof deliveryInfo,
-    value: string
-  ) => {
-    setDeliveryInfo((prev) => ({
-      ...prev,
-      [field]: value,
-    }));
-  };
+  const [notes, setNotes] = useState("");
 
   const handleRequestOrder = async () => {
+    if (!user || !profileComplete) return;
+
     try {
       setLoading(true);
 
-      const fullName = deliveryInfo.fullName.trim();
-      const phone = deliveryInfo.phone.trim();
-      const city = deliveryInfo.city.trim();
-      const address = deliveryInfo.address.trim();
-      const notes = deliveryInfo.notes.trim();
-
-      if (!fullName || !phone || !city || !address) {
-        alert("Please fill in your delivery details");
-        return;
-      }
-
       const orderId = await createOrderFromCart({
-        fullName,
-        phone,
-        city,
-        address,
-        ...(notes ? { notes } : {}),
+        fullName: user.fullName || "",
+        phone: user.phone || "",
+        city: user.city || "",
+        address: user.address || "",
+        ...(notes.trim() ? { notes: notes.trim() } : {}),
       });
 
       alert("Order created successfully!");
@@ -242,71 +220,54 @@ export default function CartPage() {
             <div className="checkout-form">
               <h3>Delivery Details</h3>
 
-              <label>
-                Full Name
-                <input
-                  type="text"
-                  value={deliveryInfo.fullName}
-                  onChange={(e) =>
-                    handleDeliveryChange("fullName", e.target.value)
-                  }
-                  placeholder="Your full name"
-                />
-              </label>
+              {profileComplete ? (
+                <>
+                  <div className="delivery-summary">
+                    <p>{user!.fullName}</p>
+                    <p>{user!.phone}</p>
+                    <p>{user!.city}</p>
+                    <p>{user!.address}</p>
 
-              <label>
-                Phone Number
-                <input
-                  type="tel"
-                  value={deliveryInfo.phone}
-                  onChange={(e) =>
-                    handleDeliveryChange("phone", e.target.value)
-                  }
-                  placeholder="+251..."
-                />
-              </label>
+                    <Link
+                      href="/account/complete-profile?next=/cart"
+                      className="delivery-edit-link"
+                    >
+                      Edit delivery details
+                    </Link>
+                  </div>
 
-              <label>
-                City
-                <input
-                  type="text"
-                  value={deliveryInfo.city}
-                  onChange={(e) =>
-                    handleDeliveryChange("city", e.target.value)
-                  }
-                  placeholder="Addis Ababa"
-                />
-              </label>
+                  <label>
+                    Notes
+                    <textarea
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      placeholder="Optional delivery instructions"
+                      rows={3}
+                    />
+                  </label>
+                </>
+              ) : (
+                <div className="delivery-incomplete">
+                  <p>
+                    Add your delivery details once and we&apos;ll remember
+                    them for every future order.
+                  </p>
 
-              <label>
-                Delivery Address
-                <textarea
-                  value={deliveryInfo.address}
-                  onChange={(e) =>
-                    handleDeliveryChange("address", e.target.value)
-                  }
-                  placeholder="Area, building, street, or pickup details"
-                  rows={3}
-                />
-              </label>
-
-              <label>
-                Notes
-                <textarea
-                  value={deliveryInfo.notes}
-                  onChange={(e) =>
-                    handleDeliveryChange("notes", e.target.value)
-                  }
-                  placeholder="Optional delivery instructions"
-                  rows={3}
-                />
-              </label>
+                  <Link
+                    href="/account/complete-profile?next=/cart"
+                    className="buy-button"
+                    style={{ display: "inline-block", textAlign: "center" }}
+                  >
+                    Add Delivery Details
+                  </Link>
+                </div>
+              )}
             </div>
 
             <button
               className="buy-button"
               onClick={handleRequestOrder}
-              disabled={loading}
+              disabled={loading || !profileComplete}
             >
               {loading ? "Processing..." : "Request Order"}
             </button>

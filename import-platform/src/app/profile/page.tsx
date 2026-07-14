@@ -17,6 +17,8 @@ export default function ProfilePage() {
   const [form, setForm] = useState({
     fullName: "",
     phone: "",
+    city: "",
+    address: "",
   });
 
   useEffect(() => {
@@ -25,6 +27,8 @@ export default function ProfilePage() {
     setForm({
       fullName: user.fullName || "",
       phone: user.phone || "",
+      city: user.city || "",
+      address: user.address || "",
     });
 
     const fetchOrders = async () => {
@@ -50,6 +54,8 @@ export default function ProfilePage() {
       await updateUserProfile(user.uid, {
         fullName: form.fullName.trim(),
         phone: form.phone.trim(),
+        city: form.city.trim(),
+        address: form.address.trim(),
       });
 
       setEditing(false);
@@ -123,12 +129,49 @@ export default function ProfilePage() {
                     }
                   />
                 </label>
+
+                <label className="profile-field">
+                  City
+                  <input
+                    value={form.city}
+                    onChange={(e) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        city: e.target.value,
+                      }))
+                    }
+                  />
+                </label>
+
+                <label className="profile-field">
+                  Delivery Address
+                  <textarea
+                    value={form.address}
+                    onChange={(e) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        address: e.target.value,
+                      }))
+                    }
+                    rows={3}
+                  />
+                </label>
               </>
             )}
 
             <div className="profile-row">
               <span>Phone Number</span>
               <span>{form.phone || "Not set"}</span>
+            </div>
+
+            <div className="profile-row">
+              <span>City</span>
+              <span>{form.city || "Not set"}</span>
+            </div>
+
+            <div className="profile-row">
+              <span>Delivery Address</span>
+              <span>{form.address || "Not set"}</span>
             </div>
 
             <div className="profile-row">
@@ -179,6 +222,8 @@ export default function ProfilePage() {
                     setForm({
                       fullName: user?.fullName || "",
                       phone: user?.phone || "",
+                      city: user?.city || "",
+                      address: user?.address || "",
                     });
                   }}
                 >

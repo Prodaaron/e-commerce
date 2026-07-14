@@ -16,6 +16,8 @@ type AppUser = {
   email: string | null;
   fullName?: string;
   phone?: string;
+  city?: string;
+  address?: string;
   role?: string;
   distributorStatus?: DistributorStatus;
   distributorApplication?: DistributorApplication;

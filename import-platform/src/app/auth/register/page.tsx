@@ -13,11 +13,9 @@ import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 export default function RegisterPage() {
   const router = useRouter();
 
-  const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [phone, setPhone] = useState("");
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -38,16 +36,20 @@ export default function RegisterPage() {
       const userCredential = await registerUser(email, password);
       const user = userCredential.user;
 
-      // 2. Save user in Firestore
+      // 2. Save user in Firestore. fullName/phone/city/address are
+      // collected next on the complete-profile step rather than
+      // here, so checkout never has to ask for them again.
       await setDoc(doc(db, "users", user.uid), {
-        fullName,
+        fullName: "",
         email,
-        phone,
+        phone: "",
+        city: "",
+        address: "",
         role: "customer", // FORCE ROLE
         createdAt: serverTimestamp(),
       });
 
-      router.push("/");
+      router.push("/account/complete-profile");
 
     } catch (err: any) {
       setError(err.message);
@@ -62,14 +64,19 @@ export default function RegisterPage() {
       const user = result.user;
 
       await setDoc(doc(db, "users", user.uid), {
+        // Google already gives us a display name -- pre-fill it so
+        // the complete-profile step only really needs to ask for
+        // phone/city/address, not re-type their name.
         fullName: user.displayName || "",
         email: user.email,
         phone: "",
+        city: "",
+        address: "",
         role: "customer",
         createdAt: serverTimestamp(),
-      });
+      }, { merge: true });
 
-      router.push("/");
+      router.push("/account/complete-profile");
     } catch (err: any) {
       setError(err.message);
     }
@@ -94,34 +101,12 @@ export default function RegisterPage() {
         <form className="auth-form" onSubmit={handleRegister}>
 
           <div className="auth-group">
-            <label>Full Name</label>
-            <input
-              type="text"
-              className="auth-input"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              required
-            />
-          </div>
-
-          <div className="auth-group">
             <label>Email</label>
             <input
               type="email"
               className="auth-input"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-          </div>
-
-          <div className="auth-group">
-            <label>Phone</label>
-            <input
-              type="text"
-              className="auth-input"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
               required
             />
           </div>
