@@ -52,6 +52,13 @@ export interface User {
   email: string;
   phone?: string;
 
+  // Collected once via the post-signup complete-profile step rather
+  // than re-entered at every checkout. A profile is considered
+  // "complete enough to order" when phone, city, and address are all
+  // set -- see requiresCompleteProfile() usages at checkout.
+  city?: string;
+  address?: string;
+
   role: UserRole;
 
   createdAt: Date;

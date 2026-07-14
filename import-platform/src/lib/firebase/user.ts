@@ -20,6 +20,8 @@ function fromFirestore(docSnap: any): User {
     fullName: data.fullName || "",
     email: data.email || "",
     phone: data.phone || "",
+    city: data.city || "",
+    address: data.address || "",
     role: data.role || "customer",
     createdAt: data.createdAt?.toDate?.() ?? new Date(),
     updatedAt: data.updatedAt?.toDate?.() ?? new Date(),
@@ -71,15 +73,30 @@ export async function getUserById(userId: string): Promise<User | null> {
 
 export async function updateUserProfile(
   userId: string,
-  data: Pick<User, "fullName" | "phone">
+  data: Pick<User, "fullName" | "phone" | "city" | "address">
 ) {
   const ref = doc(db, "users", userId);
 
   await updateDoc(ref, {
     fullName: data.fullName,
     phone: data.phone || "",
+    city: data.city || "",
+    address: data.address || "",
     updatedAt: serverTimestamp(),
   });
+}
+
+/**
+ * A profile is "complete enough to order" once phone, city, and
+ * address are all filled in (fullName is already required at
+ * signup or pre-filled from Google, so it's not part of this check).
+ * Used to gate checkout now that delivery details are no longer
+ * re-entered on the cart page every time.
+ */
+export function hasCompleteProfile(
+  user: Pick<User, "phone" | "city" | "address"> | null | undefined
+): boolean {
+  return Boolean(user?.phone?.trim() && user?.city?.trim() && user?.address?.trim());
 }
 
 /* -----------------------------
